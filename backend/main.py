@@ -8,6 +8,8 @@ from backend.api import (
     email_router,
     industries_router,
     dashboard_router,
+    enrich_router,
+    monitor_router,
 )
 
 app = FastAPI(title="LeadForge — Credit Card Sales Lead Platform")
@@ -48,3 +50,5 @@ app.include_router(leads_router.router, prefix="/api/v1")
 app.include_router(email_router.router, prefix="/api/v1")
 app.include_router(industries_router.router, prefix="/api/v1")
 app.include_router(dashboard_router.router, prefix="/api/v1")
+app.include_router(enrich_router.router, prefix="/api/v1")
+app.include_router(monitor_router.router, prefix="/api/v1")
