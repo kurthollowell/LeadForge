@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getLead, updateLead, generateEmail, sendEmail } from '../services/api';
+import { enrichLead } from '../services/api';
 
 export default function LeadDetail({ leadId, onBack }) {
   const [lead, setLead] = useState(null);
@@ -10,6 +11,7 @@ export default function LeadDetail({ leadId, onBack }) {
   const [tone, setTone] = useState('professional');
   const [status, setStatus] = useState('');
   const [notes, setNotes] = useState('');
+  const [enriching, setEnriching] = useState(false);
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
@@ -51,6 +53,22 @@ export default function LeadDetail({ leadId, onBack }) {
   };
 
   if (loading) return <p className="text-slate-400">Loading lead...</p>;
+  const handleEnrich = async () => {
+    setEnriching(true);
+    setMsg('');
+    try {
+      const result = await enrichLead(leadId);
+      if (result.owner_name) setMsg(`✅ Found owner: ${result.owner_name}`);
+      else setMsg('ℹ️ No additional info found via SOS');
+      // Refresh lead data
+      const updated = await getLead(leadId);
+      setLead(updated);
+    } catch (e) {
+      setMsg('❌ Enrichment failed');
+    }
+    setEnriching(false);
+  };
+
   if (!lead) return <p className="text-red-400">Lead not found</p>;
 
   return (
@@ -85,6 +103,15 @@ export default function LeadDetail({ leadId, onBack }) {
               <div><span className="text-slate-400">Owner:</span> <span className="text-white">{lead.owner_name || 'Unknown'}</span></div>
               <div><span className="text-slate-400">Owner Phone:</span> <span className="text-white">{lead.owner_phone || '-'}</span></div>
               <div><span className="text-slate-400">Email:</span> <span className="text-white">{lead.email || '-'}</span></div>
+            </div>
+
+            {/* Enrich button */}
+            <div className="mt-4 pt-4 border-t border-slate-700">
+              <button onClick={handleEnrich} disabled={enriching}
+                className="bg-purple-700 hover:bg-purple-600 disabled:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+                {enriching ? '🔍 Searching SOS...' : '🔍 Find Owner via State Records'}
+              </button>
+              <p className="text-xs text-slate-500 mt-1">Looks up business owner/agent in Colorado Secretary of State database</p>
             </div>
           </div>
 

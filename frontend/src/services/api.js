@@ -42,6 +42,13 @@ export const updateLead = (id, data) =>
 export const deleteLead = (id) =>
   api.delete(`/leads/${id}`).then(r => r.data);
 
+export const enrichLead = (id) =>
+  api.post(`/leads/${id}/enrich`).then(r => r.data);
+
+// ---- Monitor ----
+export const scanNewBusinesses = (sinceDays = 7, state = 'CO') =>
+  api.post(`/monitor/scan?since_days=${sinceDays}&state=${state}`).then(r => r.data);
+
 // ---- Email ----
 export const generateEmail = (businessId, tone = 'professional') =>
   api.post('/email/generate', { business_id: businessId, tone }).then(r => r.data);
