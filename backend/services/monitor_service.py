@@ -8,7 +8,7 @@ from typing import List, Optional, Dict
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from backend.models import db_models
-from backend.services.sos_service import get_new_colorado_businesses, extract_owner_info
+from backend.services.sos_service import get_new_businesses, extract_owner_info
 from backend.services.scoring_service import score_lead
 
 # Map industry types to keywords that might appear in business names
@@ -54,37 +54,49 @@ async def discover_new_businesses(
     """
     since = (datetime.utcnow() - timedelta(days=since_days)).strftime("%Y-%m-%d")
 
-    if state.upper() == "CO":
-        records = await get_new_colorado_businesses(since_date=since, limit=limit)
-    else:
-        print(f"New business monitor not yet supported for state: {state}")
-        return []
+    records = await get_new_businesses(since_date=since, state=state, limit=limit)
 
     leads = []
     for rec in records:
         name = rec.get("entityname", "")
-        # Clean up status suffixes in name (CO SOS appends ", Delinquent..." etc.)
         clean_name = name.split(",")[0].strip()
 
-        industry = _match_industry(clean_name)
+        # TN records already have industry assigned by get_new_businesses
+        industry = rec.get("industry") or _match_industry(clean_name)
         if not industry:
-            continue  # Skip businesses that don't match target industries
+            continue
 
-        owner_info = extract_owner_info(rec)
+        owner_info = extract_owner_info(rec, state)
 
-        # Build address from principal address
-        addr = rec.get("principaladdress1", "")
-        city = rec.get("principalcity", "")
-        state_code = rec.get("principalstate", "")
-        zip_code = rec.get("principalzipcode", "")
+        if state.upper() == "CO":
+            addr = rec.get("principaladdress1", "")
+            city = rec.get("principalcity", "")
+            state_code = rec.get("principalstate", "")
+            zip_code = rec.get("principalzipcode", "")
+            entity_id = rec.get("entityid", "")
+        else:  # TN
+            full_addr = rec.get("principaladdress", "")
+            # Parse address like "123 Main St, Nashville, TN 37201"
+            addr = full_addr
+            city = ""
+            state_code = state.upper()
+            zip_code = ""
+            parts = [p.strip() for p in full_addr.split(",")]
+            if len(parts) >= 2:
+                city = parts[-2] if len(parts) >= 2 else ""
+                # Last part might be "TN 37201"
+                last = parts[-1] if len(parts) >= 1 else ""
+                if " " in last and len(last) > 3:
+                    state_code = last.split(" ")[0] if last.split(" ")[0].isalpha() else state_code
+                    zip_code = last.split(" ")[-1] if last.split(" ")[-1].isdigit() else ""
+            entity_id = rec.get("entity_id", "")
 
-        # Default score for new businesses (no reviews yet)
         scoring = score_lead(industry=industry, rating=None, review_count=0, price_level=None)
 
         lead = {
-            "place_id": f"sos_{state}_{rec.get('entityid', '')}",
+            "place_id": f"sos_{state}_{entity_id}",
             "name": clean_name.title(),
-            "address": f"{addr}, {city}, {state_code} {zip_code}".strip(", "),
+            "address": addr,
             "city": city,
             "state": state_code,
             "zip": zip_code,

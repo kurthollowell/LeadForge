@@ -6,6 +6,8 @@ alembic
 google-genai
 sendgrid
 httpx
+beautifulsoup4
+lxml
 pydantic[email]
 python-jose[cryptography]
 bcrypt

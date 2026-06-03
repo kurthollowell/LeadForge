@@ -4,7 +4,8 @@ from typing import Optional, Dict
 from sqlalchemy.orm import Session
 from backend.models import db_models
 from backend.services.sos_service import (
-    search_colorado_business,
+    search_business,
+    get_business_detail,
     extract_owner_info,
 )
 
@@ -14,26 +15,26 @@ async def enrich_lead_from_sos(
     city: Optional[str] = None,
     state: Optional[str] = "CO",
 ) -> dict:
-    """Look up a business in the Secretary of State database to find owner info.
+    """Look up a business in the SOS database to find owner info.
 
-    Args:
-        business_name: Name of the business (e.g. "Corinne Denver")
-        city: City to narrow search
-        state: State (currently only CO supported)
-
-    Returns:
-        Dict with owner_name, owner_address, business_address, etc.
+    Supports CO (Socrata API) and TN (OpenGovUS).
     """
-    if state.upper() == "CO":
-        results = await search_colorado_business(business_name, city)
-        if results:
-            # Take the best match (first result)
-            return extract_owner_info(results[0])
+    st = state.upper() if state else "CO"
+
+    search_results = await search_business(business_name, city, st)
+    if not search_results:
         return {"owner_name": None, "owner_address": None, "entity_status": None}
-    else:
-        # Future: add other states
-        print(f"SOS lookup not yet supported for state: {state}")
-        return {"owner_name": None, "owner_address": None, "entity_status": None}
+
+    # For best match, get detail if we have an entity_id
+    best = search_results[0]
+    eid = best.get("entity_id")
+    detail = None
+    if eid:
+        detail = await get_business_detail(eid, st)
+
+    if detail:
+        return extract_owner_info(detail, st)
+    return extract_owner_info(best, st)
 
 
 async def enrich_lead_from_website(website: Optional[str]) -> dict:
