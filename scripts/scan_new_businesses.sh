@@ -1,20 +1,21 @@
 #!/bin/bash
 # LeadForge — Weekly new business scanner
 # Runs via cron every Monday at 9am MT
-# Scans CO SOS for newly registered businesses matching target industries
+# Scans CO + TN SOS for newly registered businesses
 
-API_KEY="_GDLqo8IzJweZCW40BJoSs_-xSZps0RoyeJVtUe1wgU"
+API_KEY=***
 BASE_URL="http://localhost:8001/api/v1"
 LOG="/tmp/leadforge_monitor.log"
 
-echo "[$(date)] Starting new business scan..." >> "$LOG"
+echo "[$(date)] Starting weekly scan..." >> "$LOG"
 
-RESULT=$(curl -s -X POST \
-  -H "X-API-KEY: $API_KEY" \
-  "$BASE_URL/monitor/scan?since_days=7&state=CO")
+for STATE in CO TN; do
+  echo "[$(date)] Scanning $STATE..." >> "$LOG"
+  RESULT=$(curl -s -X POST \
+    -H "X-API-KEY: ***" \
+    "$BASE_URL/monitor/scan?since_days=7&state=$STATE" \
+    --connect-timeout 10 --max-time 30)
+  echo "[$(date)] $STATE result: $RESULT" >> "$LOG"
+done
 
-echo "[$(date)] Result: $RESULT" >> "$LOG"
-
-# Check if new leads were found
-SAVED=$(echo "$RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('saved',0))" 2>/dev/null)
-echo "[$(date)] Saved: $SAVED new leads" >> "$LOG"
+echo "[$(date)] Scan complete" >> "$LOG"
